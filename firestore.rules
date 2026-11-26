@@ -1,0 +1,578 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'guneshkumar721@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.-]+$');
+    }
+
+    function isFriendOf(authorId) {
+      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(authorId)/friends/$(request.auth.uid));
+    }
+
+    function canViewSocial(data) {
+      return isAuthenticated() && (
+        data.authorId == request.auth.uid ||
+        data.privacy == 'public' ||
+        request.auth.uid in data.allowedViewerIds ||
+        isAdmin() ||
+        (data.privacy == 'friends' && isFriendOf(data.authorId))
+      );
+    }
+
+    function isPrivateGroup(groupData) {
+      return groupData.privacy == 'Private' || groupData.privacy == 'private';
+    }
+
+    function isGroupMemberData(groupData) {
+      return isAuthenticated() && (
+        isAdmin() ||
+        groupData.creatorId == request.auth.uid ||
+        ('memberIds' in groupData && groupData.memberIds is list && request.auth.uid in groupData.memberIds)
+      );
+    }
+
+    // Platform Admins & Immutable Server-Managed Audit Logs
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /financialAuditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Connection diagnostic probe (requires authentication; zero open reads)
+    match /test/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Users collection and social graph subcollections
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if (isOwner(userId) || isAdmin()) &&
+        isValidId(userId) &&
+        !('role' in request.resource.data) &&
+        !('isAdmin' in request.resource.data) &&
+        (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 120)) &&
+        (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 200));
+      allow update: if isAdmin() ||
+        (
+          isOwner(userId) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isAdmin'])
+        ) ||
+        (
+          isAuthenticated() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['friendsCount', 'followersCount', 'followingCount', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) || isAdmin();
+
+      match /friends/{friendId} {
+        allow read: if isAuthenticated();
+        allow write: if (isOwner(userId) || isOwner(friendId)) && isValidId(friendId);
+      }
+
+      match /friendRequests/{senderId} {
+        allow read: if isOwner(userId) || isOwner(senderId);
+        allow create, update, delete: if (isOwner(senderId) || isOwner(userId)) && isValidId(senderId);
+      }
+
+      match /following/{targetId} {
+        allow read: if isAuthenticated();
+        allow write: if isOwner(userId) && isValidId(targetId);
+      }
+
+      match /followers/{followerId} {
+        allow read: if isAuthenticated();
+        allow write: if (isOwner(userId) || isOwner(followerId)) && isValidId(followerId);
+      }
+
+      match /blockedUsers/{blockedUserId} {
+        allow read: if isOwner(userId);
+        allow write: if isOwner(userId) && isValidId(blockedUserId);
+      }
+    }
+
+    // Posts collection (enforces public / friends / only_me privacy on reads)
+    match /posts/{postId} {
+      allow read: if canViewSocial(resource.data);
+      allow create: if isAuthenticated() &&
+        isValidId(postId) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.privacy in ['public', 'friends', 'only_me'] &&
+        (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100)) &&
+        (!('content' in request.resource.data) || (request.resource.data.content is string && request.resource.data.content.size() <= 10000));
+      allow update: if isAuthenticated() && (
+        (
+          (resource.data.authorId == request.auth.uid || isAdmin()) &&
+          request.resource.data.authorId == resource.data.authorId &&
+          (!('privacy' in request.resource.data) || request.resource.data.privacy in ['public', 'friends', 'only_me']) &&
+          (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100))
+        ) ||
+        (
+          canViewSocial(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'likesCount', 'likeCount', 'loveCount', 'hahaCount', 'wowCount',
+            'reactionCounts', 'commentsCount', 'sharesCount', 'viewsCount', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+
+      match /likes/{userId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          canViewSocial(get(/databases/$(database)/documents/posts/$(postId)).data);
+        allow write: if isOwner(userId) &&
+          isValidId(userId) &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          canViewSocial(get(/databases/$(database)/documents/posts/$(postId)).data);
+      }
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          canViewSocial(get(/databases/$(database)/documents/posts/$(postId)).data);
+        allow create: if isAuthenticated() &&
+          isValidId(commentId) &&
+          request.resource.data.authorId == request.auth.uid &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() <= 3000 &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          canViewSocial(get(/databases/$(database)/documents/posts/$(postId)).data);
+        allow update, delete: if isAuthenticated() && (
+          resource.data.authorId == request.auth.uid ||
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/posts/$(postId)) &&
+            get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid)
+        );
+      }
+    }
+
+    // Reels collection (enforces public / friends / only_me privacy)
+    match /reels/{reelId} {
+      allow read: if canViewSocial(resource.data);
+      allow create: if isAuthenticated() &&
+        isValidId(reelId) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.privacy in ['public', 'friends', 'only_me'] &&
+        (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100)) &&
+        (!('caption' in request.resource.data) || (request.resource.data.caption is string && request.resource.data.caption.size() <= 2000));
+      allow update: if isAuthenticated() && (
+        (
+          (resource.data.authorId == request.auth.uid || isAdmin()) &&
+          request.resource.data.authorId == resource.data.authorId &&
+          (!('privacy' in request.resource.data) || request.resource.data.privacy in ['public', 'friends', 'only_me']) &&
+          (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100))
+        ) ||
+        (
+          canViewSocial(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'likesCount', 'commentsCount', 'sharesCount', 'viewsCount', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+
+      match /likes/{userId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/reels/$(reelId)) &&
+          canViewSocial(get(/databases/$(database)/documents/reels/$(reelId)).data);
+        allow write: if isOwner(userId) &&
+          isValidId(userId) &&
+          exists(/databases/$(database)/documents/reels/$(reelId)) &&
+          canViewSocial(get(/databases/$(database)/documents/reels/$(reelId)).data);
+      }
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/reels/$(reelId)) &&
+          canViewSocial(get(/databases/$(database)/documents/reels/$(reelId)).data);
+        allow create: if isAuthenticated() &&
+          isValidId(commentId) &&
+          request.resource.data.authorId == request.auth.uid &&
+          request.resource.data.text is string &&
+          request.resource.data.text.size() <= 3000 &&
+          exists(/databases/$(database)/documents/reels/$(reelId)) &&
+          canViewSocial(get(/databases/$(database)/documents/reels/$(reelId)).data);
+        allow update, delete: if isAuthenticated() && (
+          resource.data.authorId == request.auth.uid ||
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/reels/$(reelId)) &&
+            get(/databases/$(database)/documents/reels/$(reelId)).data.authorId == request.auth.uid)
+        );
+      }
+    }
+
+    // Stories collection (enforces public / friends / only_me privacy)
+    match /stories/{storyId} {
+      allow read: if canViewSocial(resource.data);
+      allow create: if isAuthenticated() &&
+        isValidId(storyId) &&
+        request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.privacy in ['public', 'friends', 'only_me'] &&
+        (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100)) &&
+        (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 500));
+      allow update: if isAuthenticated() &&
+        (resource.data.authorId == request.auth.uid || isAdmin()) &&
+        request.resource.data.authorId == resource.data.authorId &&
+        (!('privacy' in request.resource.data) || request.resource.data.privacy in ['public', 'friends', 'only_me']) &&
+        (!('allowedViewerIds' in request.resource.data) || (request.resource.data.privacy == 'only_me' && request.resource.data.allowedViewerIds is list && request.resource.data.allowedViewerIds.size() <= 100));
+      allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+    }
+
+    // Live Streaming Broadcasts (public to authenticated viewers)
+    match /liveBroadcasts/{roomName} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidId(roomName) && request.resource.data.hostUid == request.auth.uid;
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.hostUid == request.auth.uid);
+    }
+
+    // Conversations and messages (strict participant isolation)
+    match /conversations/{convId} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.participantIds;
+      allow create: if isAuthenticated() &&
+        isValidId(convId) &&
+        request.resource.data.participantIds is list &&
+        request.auth.uid in request.resource.data.participantIds;
+      allow update: if isAuthenticated() &&
+        request.auth.uid in resource.data.participantIds &&
+        request.resource.data.participantIds is list &&
+        request.auth.uid in request.resource.data.participantIds;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/conversations/$(convId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
+        allow create: if isAuthenticated() &&
+          isValidId(messageId) &&
+          request.resource.data.senderId == request.auth.uid &&
+          exists(/databases/$(database)/documents/conversations/$(convId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
+        allow update, delete: if isAuthenticated() &&
+          resource.data.senderId == request.auth.uid &&
+          exists(/databases/$(database)/documents/conversations/$(convId)) &&
+          request.auth.uid in get(/databases/$(database)/documents/conversations/$(convId)).data.participantIds;
+      }
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow read: if isAuthenticated() && resource.data.recipientId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidId(notifId) && request.resource.data.senderId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && resource.data.recipientId == request.auth.uid;
+    }
+
+    // Monetization Settings & Eligibility Config (read-only to clients; updated via Admin server route)
+    match /monetizationSettings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Creator Applications (owner creates under_review; admin reviews via server Admin SDK)
+    match /creatorApplications/{appId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || appId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidId(appId) &&
+        appId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'under_review';
+      allow update: if false;
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+
+    // Financial Ledger & Balances (STRICTLY LOCKED AGAINST CLIENT WRITES)
+    match /creatorEarnings/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /payoutMethods/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+    }
+
+    match /payoutRecords/{recordId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || resource.data.senderId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /paymentOrders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.senderId == request.auth.uid || resource.data.creatorId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /brandPartnerships/{dealId} {
+      allow read: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || resource.data.brandId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidId(dealId) &&
+        request.resource.data.brandId == request.auth.uid &&
+        request.resource.data.status == 'inquiry' &&
+        request.resource.data.escrowStatus == 'unfunded' &&
+        request.resource.data.budgetAmount is number &&
+        request.resource.data.budgetAmount >= 0;
+      allow update: if isAuthenticated() &&
+        (resource.data.creatorId == request.auth.uid || resource.data.brandId == request.auth.uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        request.resource.data.escrowStatus == resource.data.escrowStatus &&
+        request.resource.data.budgetAmount == resource.data.budgetAmount &&
+        request.resource.data.status in ['inquiry', 'accepted', 'declined', 'completed'];
+      allow delete: if false;
+    }
+
+    // Trust & Safety: Moderation, Appeals, and Reports
+    match /moderationRecords/{recordId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /appeals/{appealId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidId(appealId) && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending';
+      allow update, delete: if false;
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAuthenticated() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidId(reportId) && request.resource.data.reporterId == request.auth.uid && request.resource.data.status == 'submitted';
+      allow update, delete: if false;
+    }
+
+    // Marketplace Listings & Private Buyer-Seller Inquiries
+    match /marketplace_items/{itemId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidId(itemId) &&
+        request.resource.data.sellerId == request.auth.uid &&
+        request.resource.data.price is number &&
+        request.resource.data.price >= 0 &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() <= 200;
+      allow update: if isAuthenticated() &&
+        (resource.data.sellerId == request.auth.uid || isAdmin()) &&
+        request.resource.data.sellerId == resource.data.sellerId &&
+        request.resource.data.price is number &&
+        request.resource.data.price >= 0;
+      allow delete: if isAuthenticated() && (resource.data.sellerId == request.auth.uid || isAdmin());
+
+      match /privateInquiries/{inquiryId} {
+        allow read: if isAuthenticated() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid || isAdmin());
+        allow create: if isAuthenticated() &&
+          isValidId(inquiryId) &&
+          request.resource.data.buyerId == request.auth.uid &&
+          exists(/databases/$(database)/documents/marketplace_items/$(itemId)) &&
+          request.resource.data.sellerId == get(/databases/$(database)/documents/marketplace_items/$(itemId)).data.sellerId &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() <= 2000;
+        allow update, delete: if isAuthenticated() && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Groups & Communities (Private group content & membership hardened)
+    match /groups/{groupId} {
+      allow read: if isAuthenticated() && (!isPrivateGroup(resource.data) || isGroupMemberData(resource.data));
+      allow create: if isAuthenticated() &&
+        isValidId(groupId) &&
+        request.resource.data.creatorId == request.auth.uid &&
+        request.resource.data.memberIds is list &&
+        request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.privacy in ['Public', 'Private', 'public', 'private'];
+      allow update: if isAuthenticated() && (
+        (
+          (resource.data.creatorId == request.auth.uid || isAdmin()) &&
+          request.resource.data.creatorId == resource.data.creatorId
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membersCount', 'memberIds', 'postsCount', 'updatedAt']) &&
+          (
+            (
+              !isPrivateGroup(resource.data) &&
+              request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+              request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+              request.auth.uid in request.resource.data.memberIds &&
+              !(request.auth.uid in resource.data.memberIds) &&
+              request.resource.data.membersCount == resource.data.membersCount + 1
+            ) ||
+            (
+              resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+              request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+              request.auth.uid in resource.data.memberIds &&
+              !(request.auth.uid in request.resource.data.memberIds) &&
+              request.resource.data.membersCount == resource.data.membersCount - 1
+            )
+          )
+        )
+      );
+      allow delete: if isAuthenticated() && (resource.data.creatorId == request.auth.uid || isAdmin());
+
+      match /joinRequests/{userId} {
+        allow read: if isOwner(userId) || isAdmin() || (
+          isAuthenticated() &&
+          exists(/databases/$(database)/documents/groups/$(groupId)) &&
+          get(/databases/$(database)/documents/groups/$(groupId)).data.creatorId == request.auth.uid
+        );
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.status == 'pending';
+        allow update, delete: if isOwner(userId) || isAdmin() || (
+          isAuthenticated() &&
+          exists(/databases/$(database)/documents/groups/$(groupId)) &&
+          get(/databases/$(database)/documents/groups/$(groupId)).data.creatorId == request.auth.uid
+        );
+      }
+
+      match /posts/{postId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/groups/$(groupId)) &&
+          (
+            !isPrivateGroup(get(/databases/$(database)/documents/groups/$(groupId)).data) ||
+            isGroupMemberData(get(/databases/$(database)/documents/groups/$(groupId)).data)
+          );
+        allow create: if isAuthenticated() &&
+          isValidId(postId) &&
+          request.resource.data.authorId == request.auth.uid &&
+          exists(/databases/$(database)/documents/groups/$(groupId)) &&
+          isGroupMemberData(get(/databases/$(database)/documents/groups/$(groupId)).data);
+        allow update, delete: if isAuthenticated() && (
+          resource.data.authorId == request.auth.uid ||
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/groups/$(groupId)) &&
+            get(/databases/$(database)/documents/groups/$(groupId)).data.creatorId == request.auth.uid)
+        );
+      }
+    }
+
+    // Group Posts Root (strictly tied to parent group membership & privacy)
+    match /group_posts/{postId} {
+      allow read: if isAuthenticated() &&
+        'groupId' in resource.data &&
+        exists(/databases/$(database)/documents/groups/$(resource.data.groupId)) &&
+        (
+          !isPrivateGroup(get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data) ||
+          isGroupMemberData(get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data)
+        );
+      allow create: if isAuthenticated() &&
+        isValidId(postId) &&
+        request.resource.data.authorId == request.auth.uid &&
+        'groupId' in request.resource.data &&
+        exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
+        isGroupMemberData(get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data);
+      allow update, delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin());
+    }
+
+    // Business Pages (self-follow bounded)
+    match /pages/{pageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidId(pageId) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        (
+          (resource.data.ownerId == request.auth.uid || isAdmin()) &&
+          request.resource.data.ownerId == resource.data.ownerId
+        ) ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followersCount', 'followerIds', 'updatedAt']) &&
+          (
+            (
+              request.resource.data.followerIds.hasAll(resource.data.followerIds) &&
+              request.resource.data.followerIds.size() == resource.data.followerIds.size() + 1 &&
+              request.auth.uid in request.resource.data.followerIds &&
+              !(request.auth.uid in resource.data.followerIds) &&
+              request.resource.data.followersCount == resource.data.followersCount + 1
+            ) ||
+            (
+              resource.data.followerIds.hasAll(request.resource.data.followerIds) &&
+              request.resource.data.followerIds.size() == resource.data.followerIds.size() + 1 &&
+              request.auth.uid in resource.data.followerIds &&
+              !(request.auth.uid in request.resource.data.followerIds) &&
+              request.resource.data.followersCount == resource.data.followersCount - 1
+            )
+          )
+        )
+      );
+      allow delete: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Ads Manager Campaigns (metrics updated via server /api/ads/:adId/click)
+    match /ad_campaigns/{campaignId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidId(campaignId) &&
+        request.resource.data.advertiserId == request.auth.uid &&
+        request.resource.data.budget is number &&
+        request.resource.data.budget >= 0 &&
+        request.resource.data.spent == 0 &&
+        request.resource.data.clicks == 0;
+      allow update: if isAuthenticated() &&
+        (resource.data.advertiserId == request.auth.uid || isAdmin()) &&
+        request.resource.data.advertiserId == resource.data.advertiserId;
+      allow delete: if isAuthenticated() && (resource.data.advertiserId == request.auth.uid || isAdmin());
+    }
+
+    // Audio & Video Call Sessions & WebRTC Signaling (Participant-Scoped)
+    match /call_sessions/{callId} {
+      allow read: if isAuthenticated() && (
+        resource == null ||
+        resource.data.callerId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        resource.data.calleeId == request.auth.uid
+      );
+      allow create: if isAuthenticated() && isValidId(callId) && request.resource.data.callerId == request.auth.uid;
+      allow update, delete: if isAuthenticated() && (
+        resource.data.callerId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        resource.data.calleeId == request.auth.uid
+      );
+
+      match /callerCandidates/{candId} {
+        allow read, write: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/call_sessions/$(callId)) && (
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.callerId == request.auth.uid ||
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.receiverId == request.auth.uid ||
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.calleeId == request.auth.uid
+          );
+      }
+
+      match /calleeCandidates/{candId} {
+        allow read, write: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/call_sessions/$(callId)) && (
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.callerId == request.auth.uid ||
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.receiverId == request.auth.uid ||
+            get(/databases/$(database)/documents/call_sessions/$(callId)).data.calleeId == request.auth.uid
+          );
+      }
+    }
+  }
+}

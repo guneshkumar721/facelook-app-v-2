@@ -1,0 +1,732 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile document containing public info and social stats",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Firebase Auth UID of the user", "maxLength": 128 },
+        "name": { "type": "string", "description": "Display name of the user", "maxLength": 100 },
+        "email": { "type": "string", "description": "Contact or account email", "maxLength": 150 },
+        "avatarUrl": { "type": "string", "description": "Profile picture URL or avatar data", "maxLength": 2048 },
+        "coverUrl": { "type": "string", "description": "Cover banner photo URL", "maxLength": 2048 },
+        "bio": { "type": "string", "description": "User biography or status", "maxLength": 500 },
+        "work": { "type": "string", "description": "Workplace or job title", "maxLength": 150 },
+        "education": { "type": "string", "description": "School, college, or university", "maxLength": 150 },
+        "location": { "type": "string", "description": "City or current residence", "maxLength": 150 },
+        "relationshipStatus": { "type": "string", "description": "Relationship status", "maxLength": 50 },
+        "website": { "type": "string", "description": "Personal website or portfolio link", "maxLength": 300 },
+        "friendsCount": { "type": "number", "description": "Total accepted friends count" },
+        "followersCount": { "type": "number", "description": "Total followers count" },
+        "followingCount": { "type": "number", "description": "Total following count" },
+        "createdAt": { "type": "string", "description": "Account registration timestamp" },
+        "updatedAt": { "type": "string", "description": "Last profile update timestamp" }
+      },
+      "required": ["id", "name", "email"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social feed post created by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique post ID", "maxLength": 128 },
+        "authorId": { "type": "string", "description": "Author UID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Display name of author", "maxLength": 100 },
+        "authorAvatar": { "type": "string", "description": "Avatar of author", "maxLength": 2048 },
+        "content": { "type": "string", "description": "Text content of post", "maxLength": 5000 },
+        "mediaType": { "type": "string", "description": "Type of media: none, image, video", "enum": ["none", "image", "video"] },
+        "mediaUrl": { "type": "string", "description": "URL or storage link of attached photo/video", "maxLength": 2048 },
+        "feeling": { "type": "string", "description": "Feeling or activity emoji text", "maxLength": 100 },
+        "privacy": { "type": "string", "description": "Audience privacy: public, friends, only_me", "enum": ["public", "friends", "only_me"] },
+        "likesCount": { "type": "number", "description": "Total count of reactions" },
+        "likeCount": { "type": "number", "description": "Count of Like reactions" },
+        "loveCount": { "type": "number", "description": "Count of Love reactions" },
+        "hahaCount": { "type": "number", "description": "Count of Haha reactions" },
+        "wowCount": { "type": "number", "description": "Count of Wow reactions" },
+        "reactionCounts": { "type": "object", "description": "Map of reaction counts keyed by reaction type" },
+        "commentsCount": { "type": "number", "description": "Count of comments" },
+        "sharesCount": { "type": "number", "description": "Count of shares" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["id", "authorId", "authorName", "content", "privacy"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment on a post or reel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique comment ID", "maxLength": 128 },
+        "postId": { "type": "string", "description": "Parent post ID", "maxLength": 128 },
+        "authorId": { "type": "string", "description": "Author UID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Author display name", "maxLength": 100 },
+        "authorAvatar": { "type": "string", "description": "Author avatar URL", "maxLength": 2048 },
+        "text": { "type": "string", "description": "Comment text", "maxLength": 2000 },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "postId", "authorId", "authorName", "text"]
+    },
+    "Reaction": {
+      "title": "Reaction",
+      "description": "Like or emoji reaction on a post",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID of reacting user", "maxLength": 128 },
+        "userName": { "type": "string", "description": "Display name of reacting user", "maxLength": 100 },
+        "userAvatar": { "type": "string", "description": "Avatar of reacting user", "maxLength": 2048 },
+        "reactionType": { "type": "string", "description": "Type of reaction", "enum": ["like", "love", "care", "haha", "wow", "sad", "angry"] },
+        "createdAt": { "type": "string", "description": "Timestamp when reacted" }
+      },
+      "required": ["userId", "reactionType"]
+    },
+    "Reel": {
+      "title": "Reel",
+      "description": "Short vertical video post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Reel ID", "maxLength": 128 },
+        "authorId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Creator display name", "maxLength": 100 },
+        "authorAvatar": { "type": "string", "description": "Creator avatar URL", "maxLength": 2048 },
+        "videoUrl": { "type": "string", "description": "Direct URL to short video", "maxLength": 2048 },
+        "caption": { "type": "string", "description": "Video caption or tags", "maxLength": 500 },
+        "musicTitle": { "type": "string", "description": "Original sound or audio name", "maxLength": 150 },
+        "privacy": { "type": "string", "description": "Audience privacy: public, friends, only_me", "enum": ["public", "friends", "only_me"] },
+        "likesCount": { "type": "number", "description": "Total likes" },
+        "commentsCount": { "type": "number", "description": "Total comments" },
+        "sharesCount": { "type": "number", "description": "Total shares" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "authorId", "authorName", "videoUrl", "privacy"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour visual story",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Story ID", "maxLength": 128 },
+        "authorId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Creator display name", "maxLength": 100 },
+        "authorAvatar": { "type": "string", "description": "Creator avatar URL", "maxLength": 2048 },
+        "mediaUrl": { "type": "string", "description": "Story photo/video URL", "maxLength": 2048 },
+        "text": { "type": "string", "description": "Overlay text", "maxLength": 300 },
+        "backgroundGradient": { "type": "string", "description": "Gradient CSS style if text story", "maxLength": 150 },
+        "privacy": { "type": "string", "description": "Audience privacy: public, friends, only_me", "enum": ["public", "friends", "only_me"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "authorId", "authorName", "privacy"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Messenger conversation between two or more users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Conversation ID", "maxLength": 128 },
+        "participantIds": { "type": "array", "description": "List of participant UIDs" },
+        "participantDetails": { "type": "object", "description": "Map of participant details keyed by UID" },
+        "lastMessage": { "type": "string", "description": "Preview snippet of last message", "maxLength": 500 },
+        "lastSenderId": { "type": "string", "description": "UID of last sender", "maxLength": 128 },
+        "updatedAt": { "type": "string", "description": "Timestamp of latest activity" }
+      },
+      "required": ["id", "participantIds"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message inside a Messenger conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Message ID", "maxLength": 128 },
+        "conversationId": { "type": "string", "description": "Conversation ID", "maxLength": 128 },
+        "senderId": { "type": "string", "description": "Sender UID", "maxLength": 128 },
+        "senderName": { "type": "string", "description": "Sender name", "maxLength": 100 },
+        "senderAvatar": { "type": "string", "description": "Sender avatar", "maxLength": 2048 },
+        "text": { "type": "string", "description": "Message content", "maxLength": 3000 },
+        "mediaUrl": { "type": "string", "description": "Attached media URL", "maxLength": 2048 },
+        "createdAt": { "type": "string", "description": "Message timestamp" }
+      },
+      "required": ["id", "conversationId", "senderId", "text"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend relationship record",
+      "type": "object",
+      "properties": {
+        "friendId": { "type": "string", "description": "UID of friend", "maxLength": 128 },
+        "friendName": { "type": "string", "description": "Display name of friend", "maxLength": 100 },
+        "friendAvatar": { "type": "string", "description": "Avatar of friend", "maxLength": 2048 },
+        "since": { "type": "string", "description": "Date friendship started" }
+      },
+      "required": ["friendId"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending incoming or outgoing friend request",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "UID of sender", "maxLength": 128 },
+        "senderName": { "type": "string", "description": "Name of sender", "maxLength": 100 },
+        "senderAvatar": { "type": "string", "description": "Avatar of sender", "maxLength": 2048 },
+        "status": { "type": "string", "description": "Status: pending, accepted, declined", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "description": "Timestamp request sent" }
+      },
+      "required": ["senderId", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification for likes, comments, friend requests",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Notification ID", "maxLength": 128 },
+        "recipientId": { "type": "string", "description": "User UID who receives the notification", "maxLength": 128 },
+        "senderId": { "type": "string", "description": "User UID who triggered the action", "maxLength": 128 },
+        "senderName": { "type": "string", "description": "Display name of sender", "maxLength": 100 },
+        "senderAvatar": { "type": "string", "description": "Avatar of sender", "maxLength": 2048 },
+        "type": { "type": "string", "description": "like, comment, friend_request, friend_accept", "maxLength": 50 },
+        "title": { "type": "string", "description": "Headline text of notification", "maxLength": 300 },
+        "link": { "type": "string", "description": "Destination anchor or URL", "maxLength": 200 },
+        "read": { "type": "boolean", "description": "Whether notification has been marked as read" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "recipientId", "senderId", "type", "title"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User blocked by the account owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Target blocked user UID", "maxLength": 128 },
+        "name": { "type": "string", "description": "Display name of blocked user", "maxLength": 100 },
+        "avatarUrl": { "type": "string", "description": "Avatar URL of blocked user", "maxLength": 2048 },
+        "blockedAt": { "type": "string", "description": "ISO timestamp of block action" }
+      },
+      "required": ["id", "name"]
+    },
+    "ModerationRecord": {
+      "title": "ModerationRecord",
+      "description": "Official account standing and verified policy violations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique moderation record ID", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Account UID", "maxLength": 128 },
+        "standing": { "type": "string", "description": "Account standing", "enum": ["good", "under_review", "restricted"] },
+        "violationReason": { "type": "string", "description": "Specific guideline violated", "maxLength": 1000 },
+        "policyCategory": { "type": "string", "description": "Policy category", "maxLength": 100 },
+        "affectedContentType": { "type": "string", "description": "Type of content affected", "maxLength": 50 },
+        "affectedContentId": { "type": "string", "description": "ID of affected content", "maxLength": 128 },
+        "affectedContentSnippet": { "type": "string", "description": "Snippet of affected content", "maxLength": 500 },
+        "actionTaken": { "type": "string", "description": "Sanction or action applied", "maxLength": 500 },
+        "appealable": { "type": "boolean", "description": "Whether eligible for appeal" },
+        "appealStatus": { "type": "string", "description": "Appeal review status", "enum": ["none", "pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "userId", "standing", "appealable"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User submitted safety or policy violation report",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Report ID", "maxLength": 128 },
+        "reporterId": { "type": "string", "description": "Reporter UID", "maxLength": 128 },
+        "reporterName": { "type": "string", "description": "Reporter name", "maxLength": 100 },
+        "targetType": { "type": "string", "description": "user, post, or reel", "enum": ["user", "post", "reel"] },
+        "targetId": { "type": "string", "description": "Target ID being reported", "maxLength": 128 },
+        "targetAuthorId": { "type": "string", "description": "Author UID of reported content", "maxLength": 128 },
+        "targetAuthorName": { "type": "string", "description": "Author name of reported content", "maxLength": 100 },
+        "targetContentPreview": { "type": "string", "description": "Content preview snippet", "maxLength": 500 },
+        "category": { "type": "string", "description": "Violation category", "maxLength": 100 },
+        "details": { "type": "string", "description": "User provided details", "maxLength": 2000 },
+        "status": { "type": "string", "description": "Report workflow status", "enum": ["submitted", "under_review", "resolved", "action_taken", "dismissed"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "reporterId", "targetType", "targetId", "category"]
+    },
+    "Appeal": {
+      "title": "Appeal",
+      "description": "Formal user appeal of an eligible moderation decision",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Appeal ID", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Appellant UID", "maxLength": 128 },
+        "recordId": { "type": "string", "description": "Moderation record ID being appealed", "maxLength": 128 },
+        "reason": { "type": "string", "description": "Basis category for appeal", "maxLength": 100 },
+        "explanation": { "type": "string", "description": "User explanation and evidence", "maxLength": 3000 },
+        "status": { "type": "string", "description": "Review status", "enum": ["pending", "approved", "rejected"] },
+        "reviewNotes": { "type": "string", "description": "Reviewer outcome notes", "maxLength": 1000 },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "userId", "recordId", "reason", "explanation", "status"]
+    },
+    "CreatorApplication": {
+      "title": "CreatorApplication",
+      "description": "Creator application to join the FaceLook Monetization Partner Program",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Application ID", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Applicant UID", "maxLength": 128 },
+        "userName": { "type": "string", "description": "Applicant display name", "maxLength": 100 },
+        "userEmail": { "type": "string", "description": "Applicant email address", "maxLength": 200 },
+        "creatorAvatar": { "type": "string", "description": "Applicant avatar URL", "maxLength": 2048 },
+        "legalName": { "type": "string", "description": "Legal creator or business name", "maxLength": 150 },
+        "category": { "type": "string", "description": "Creator primary content category", "maxLength": 100 },
+        "country": { "type": "string", "description": "Country of tax residence", "maxLength": 100 },
+        "status": { "type": "string", "description": "Application approval status", "enum": ["under_review", "approved", "rejected"] },
+        "reviewNotes": { "type": "string", "description": "Admin review notes or reason for decision", "maxLength": 1000 },
+        "appliedAt": { "type": "string", "description": "Application submission timestamp" }
+      },
+      "required": ["id", "userId", "legalName", "category", "country", "status", "appliedAt"]
+    },
+    "PayoutMethod": {
+      "title": "PayoutMethod",
+      "description": "Configured payout method for verified creator earnings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID (user UID)", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "type": { "type": "string", "description": "Payment gateway type", "enum": ["paypal", "bank_transfer", "stripe"] },
+        "beneficiaryName": { "type": "string", "description": "Name on receiving account", "maxLength": 150 },
+        "accountEmailOrNumber": { "type": "string", "description": "Masked destination email or account", "maxLength": 200 },
+        "bankName": { "type": "string", "description": "Financial institution name", "maxLength": 100 },
+        "currency": { "type": "string", "description": "Settlement currency", "maxLength": 10 },
+        "isVerified": { "type": "boolean", "description": "Whether payout method is verified" },
+        "updatedAt": { "type": "string", "description": "Last updated timestamp" }
+      },
+      "required": ["id", "userId", "type", "beneficiaryName", "accountEmailOrNumber"]
+    },
+    "CreatorEarnings": {
+      "title": "CreatorEarnings",
+      "description": "Verified earnings balances recorded from actual monetization providers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID (user UID)", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "isConnected": { "type": "boolean", "description": "Whether verified monetization is actively connected" },
+        "currency": { "type": "string", "description": "Currency code", "maxLength": 10 },
+        "currentBalance": { "type": "number", "description": "Available withdrawable balance" },
+        "pendingBalance": { "type": "number", "description": "Pending clearance balance" },
+        "approvedBalance": { "type": "number", "description": "Approved cleared balance" },
+        "totalPaidOut": { "type": "number", "description": "Cumulative historical payouts" },
+        "updatedAt": { "type": "string", "description": "Last synced timestamp" }
+      },
+      "required": ["id", "userId", "isConnected"]
+    },
+    "PayoutRecord": {
+      "title": "PayoutRecord",
+      "description": "Historical disbursement record of earnings paid to creator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Payout record ID", "maxLength": 128 },
+        "userId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "amount": { "type": "number", "description": "Payout disbursement amount" },
+        "currency": { "type": "string", "description": "Currency code", "maxLength": 10 },
+        "status": { "type": "string", "description": "Disbursement status", "enum": ["pending", "processing", "completed", "rejected"] },
+        "payoutMethodType": { "type": "string", "description": "Disbursement method type", "maxLength": 50 },
+        "destinationSummary": { "type": "string", "description": "Masked destination summary", "maxLength": 100 },
+        "requestedAt": { "type": "string", "description": "Date requested" },
+        "processedAt": { "type": "string", "description": "Date completed or rejected" },
+        "transactionReference": { "type": "string", "description": "Payment provider transfer reference", "maxLength": 128 }
+      },
+      "required": ["id", "userId", "amount", "status", "requestedAt"]
+    },
+    "MarketplaceProduct": {
+      "title": "MarketplaceProduct",
+      "description": "Buy and sell product listing on FaceLook Marketplace",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique listing ID", "maxLength": 128 },
+        "title": { "type": "string", "description": "Product title", "maxLength": 200 },
+        "price": { "type": "number", "description": "Price in USD" },
+        "category": { "type": "string", "description": "Product category", "maxLength": 100 },
+        "description": { "type": "string", "description": "Item description", "maxLength": 4000 },
+        "location": { "type": "string", "description": "City or location", "maxLength": 150 },
+        "images": { "type": "array", "description": "Product image URLs", "items": { "type": "string" } },
+        "sellerId": { "type": "string", "description": "Seller user ID", "maxLength": 128 },
+        "sellerName": { "type": "string", "description": "Seller display name", "maxLength": 100 },
+        "sellerAvatar": { "type": "string", "description": "Seller profile picture", "maxLength": 2048 },
+        "status": { "type": "string", "description": "Listing status: available, sold, pending", "enum": ["available", "sold", "pending"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "title", "price", "category", "sellerId", "sellerName", "status", "createdAt"]
+    },
+    "GroupCommunity": {
+      "title": "GroupCommunity",
+      "description": "Interest-based community group",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Group ID", "maxLength": 128 },
+        "name": { "type": "string", "description": "Group name", "maxLength": 150 },
+        "description": { "type": "string", "description": "Group description", "maxLength": 2000 },
+        "category": { "type": "string", "description": "Group topic category", "maxLength": 100 },
+        "coverUrl": { "type": "string", "description": "Cover banner photo URL", "maxLength": 2048 },
+        "avatarUrl": { "type": "string", "description": "Group icon URL", "maxLength": 2048 },
+        "privacy": { "type": "string", "description": "Group privacy: public, private", "enum": ["public", "private"] },
+        "creatorId": { "type": "string", "description": "Creator user ID", "maxLength": 128 },
+        "creatorName": { "type": "string", "description": "Creator name", "maxLength": 100 },
+        "membersCount": { "type": "number", "description": "Number of members" },
+        "memberIds": { "type": "array", "description": "List of member user IDs", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "name", "description", "category", "privacy", "creatorId", "membersCount", "createdAt"]
+    },
+    "GroupPostItem": {
+      "title": "GroupPostItem",
+      "description": "Discussion post inside a community group",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Post ID", "maxLength": 128 },
+        "groupId": { "type": "string", "description": "Target group ID", "maxLength": 128 },
+        "authorId": { "type": "string", "description": "Author user ID", "maxLength": 128 },
+        "authorName": { "type": "string", "description": "Author display name", "maxLength": 100 },
+        "authorAvatar": { "type": "string", "description": "Author avatar URL", "maxLength": 2048 },
+        "content": { "type": "string", "description": "Text content of post", "maxLength": 5000 },
+        "mediaUrl": { "type": "string", "description": "Attached media URL", "maxLength": 2048 },
+        "likesCount": { "type": "number", "description": "Total like reactions" },
+        "commentsCount": { "type": "number", "description": "Total comments" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "groupId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "BusinessPage": {
+      "title": "BusinessPage",
+      "description": "Official business, brand, or creator page",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Page ID", "maxLength": 128 },
+        "name": { "type": "string", "description": "Page name", "maxLength": 150 },
+        "category": { "type": "string", "description": "Business category", "maxLength": 100 },
+        "bio": { "type": "string", "description": "Short bio or tagline", "maxLength": 500 },
+        "avatarUrl": { "type": "string", "description": "Page profile picture", "maxLength": 2048 },
+        "coverUrl": { "type": "string", "description": "Cover banner photo", "maxLength": 2048 },
+        "website": { "type": "string", "description": "Official website URL", "maxLength": 300 },
+        "contactEmail": { "type": "string", "description": "Business contact email", "maxLength": 150 },
+        "location": { "type": "string", "description": "City or address", "maxLength": 150 },
+        "ownerId": { "type": "string", "description": "Owner user ID", "maxLength": 128 },
+        "ownerName": { "type": "string", "description": "Owner display name", "maxLength": 100 },
+        "followersCount": { "type": "number", "description": "Followers count" },
+        "followerIds": { "type": "array", "description": "Follower user IDs", "items": { "type": "string" } },
+        "verifiedBadge": { "type": "boolean", "description": "Whether page has verified badge" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "name", "category", "ownerId", "ownerName", "followersCount", "createdAt"]
+    },
+    "AdCampaign": {
+      "title": "AdCampaign",
+      "description": "Promoted advertising campaign with impressions and clicks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Ad campaign ID", "maxLength": 128 },
+        "advertiserId": { "type": "string", "description": "Advertiser user ID", "maxLength": 128 },
+        "advertiserName": { "type": "string", "description": "Advertiser name", "maxLength": 100 },
+        "pageName": { "type": "string", "description": "Associated business page name", "maxLength": 150 },
+        "pageAvatar": { "type": "string", "description": "Associated page avatar", "maxLength": 2048 },
+        "headline": { "type": "string", "description": "Headline text", "maxLength": 200 },
+        "primaryText": { "type": "string", "description": "Primary ad body copy", "maxLength": 1500 },
+        "mediaUrl": { "type": "string", "description": "Banner photo or video link", "maxLength": 2048 },
+        "mediaType": { "type": "string", "description": "image or video", "enum": ["image", "video"] },
+        "destinationUrl": { "type": "string", "description": "Click-through target URL", "maxLength": 500 },
+        "ctaButton": { "type": "string", "description": "CTA label", "maxLength": 50 },
+        "targetAudience": { "type": "string", "description": "Demographic targeting summary", "maxLength": 200 },
+        "budget": { "type": "number", "description": "Total campaign budget in USD" },
+        "spent": { "type": "number", "description": "Current spend in USD" },
+        "impressions": { "type": "number", "description": "Recorded view count" },
+        "clicks": { "type": "number", "description": "Recorded click count" },
+        "status": { "type": "string", "description": "Status: active, paused, completed", "enum": ["active", "paused", "completed"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["id", "advertiserId", "pageName", "headline", "primaryText", "destinationUrl", "budget", "status", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Voice or video call session record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Call session ID", "maxLength": 128 },
+        "callerId": { "type": "string", "description": "Caller user ID", "maxLength": 128 },
+        "callerName": { "type": "string", "description": "Caller display name", "maxLength": 100 },
+        "callerAvatar": { "type": "string", "description": "Caller avatar URL", "maxLength": 2048 },
+        "calleeId": { "type": "string", "description": "Callee user ID", "maxLength": 128 },
+        "calleeName": { "type": "string", "description": "Callee display name", "maxLength": 100 },
+        "calleeAvatar": { "type": "string", "description": "Callee avatar URL", "maxLength": 2048 },
+        "type": { "type": "string", "description": "Call type: audio or video", "enum": ["audio", "video"] },
+        "status": { "type": "string", "description": "Call status", "enum": ["calling", "connected", "ended", "declined", "missed"] },
+        "createdAt": { "type": "string", "description": "Start timestamp" },
+        "durationSeconds": { "type": "number", "description": "Call duration in seconds" }
+      },
+      "required": ["id", "callerId", "callerName", "calleeId", "calleeName", "type", "status", "createdAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Verified FaceLook platform administrator record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Admin user UID", "maxLength": 128 },
+        "email": { "type": "string", "description": "Admin email", "maxLength": 200 },
+        "role": { "type": "string", "description": "Admin role", "maxLength": 64 }
+      },
+      "required": ["uid"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative action audit entry",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "description": "Acting admin UID", "maxLength": 128 },
+        "action": { "type": "string", "description": "Action name", "maxLength": 100 },
+        "targetType": { "type": "string", "description": "Target entity type", "maxLength": 64 },
+        "targetId": { "type": "string", "description": "Target document ID", "maxLength": 128 },
+        "status": { "type": "string", "description": "Result status", "maxLength": 64 },
+        "notes": { "type": "string", "description": "Action notes", "maxLength": 2000 },
+        "createdAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["adminUid", "action", "targetId", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Creator monetization ledger transaction record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Transaction ID", "maxLength": 128 },
+        "creatorId": { "type": "string", "description": "Recipient creator UID", "maxLength": 128 },
+        "senderId": { "type": "string", "description": "Supporter UID", "maxLength": 128 },
+        "type": { "type": "string", "description": "Transaction type", "maxLength": 64 },
+        "grossAmount": { "type": "number", "description": "Gross payment amount" },
+        "netAmount": { "type": "number", "description": "Net creator share" },
+        "currency": { "type": "string", "description": "Currency code", "maxLength": 10 },
+        "createdAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["id", "creatorId", "type", "grossAmount", "netAmount", "currency"]
+    },
+    "BrandPartnership": {
+      "title": "BrandPartnership",
+      "description": "Brand sponsorship inquiry and agreement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Deal ID", "maxLength": 128 },
+        "brandId": { "type": "string", "description": "Brand representative UID", "maxLength": 128 },
+        "creatorId": { "type": "string", "description": "Creator UID", "maxLength": 128 },
+        "status": { "type": "string", "description": "Deal workflow status", "maxLength": 64 }
+      },
+      "required": ["id", "brandId", "creatorId", "status"]
+    },
+    "LiveBroadcast": {
+      "title": "LiveBroadcast",
+      "description": "LiveKit live video broadcast room metadata",
+      "type": "object",
+      "properties": {
+        "roomName": { "type": "string", "description": "LiveKit room identifier", "maxLength": 128 },
+        "hostUid": { "type": "string", "description": "Broadcast host UID", "maxLength": 128 },
+        "title": { "type": "string", "description": "Stream title", "maxLength": 200 },
+        "status": { "type": "string", "description": "Broadcast state", "enum": ["starting", "live", "ended"] }
+      },
+      "required": ["roomName", "hostUid", "status"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Server-authoritative payment order state for idempotent checkout settlement",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "description": "Unique payment order ID", "maxLength": 128 },
+        "senderId": { "type": "string", "description": "Authenticated payer UID", "maxLength": 128 },
+        "creatorId": { "type": "string", "description": "Recipient creator UID", "maxLength": 128 },
+        "grossAmount": { "type": "number", "description": "Total charge amount" },
+        "netAmount": { "type": "number", "description": "Net creator amount after fee" },
+        "currency": { "type": "string", "description": "USD or PKR", "maxLength": 10 },
+        "status": { "type": "string", "description": "Order lifecycle state", "enum": ["created", "checkout_prepared", "settled", "sandbox_test", "failed"] },
+        "createdAt": { "type": "string", "description": "Creation timestamp" }
+      },
+      "required": ["orderId", "senderId", "creatorId", "grossAmount", "netAmount", "currency", "status"]
+    },
+    "FinancialAuditLog": {
+      "title": "FinancialAuditLog",
+      "description": "Immutable server-written audit log for all monetary operations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Audit log ID", "maxLength": 128 },
+        "action": { "type": "string", "description": "Monetary operation type", "maxLength": 100 },
+        "actorUid": { "type": "string", "description": "Initiating user or admin UID", "maxLength": 128 },
+        "targetId": { "type": "string", "description": "Order, transaction, or payout ID", "maxLength": 128 },
+        "amount": { "type": "number", "description": "Monetary amount" },
+        "currency": { "type": "string", "description": "Currency code", "maxLength": 10 },
+        "isSandbox": { "type": "boolean", "description": "Whether sandbox test mode" },
+        "createdAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["id", "action", "actorUid", "targetId", "createdAt"]
+    },
+    "MarketplaceInquiry": {
+      "title": "MarketplaceInquiry",
+      "description": "Private buyer-to-seller inquiry scoped to the two participants",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Inquiry ID", "maxLength": 128 },
+        "itemId": { "type": "string", "description": "Marketplace item ID", "maxLength": 128 },
+        "buyerId": { "type": "string", "description": "Buyer UID", "maxLength": 128 },
+        "sellerId": { "type": "string", "description": "Seller UID", "maxLength": 128 },
+        "message": { "type": "string", "description": "Private inquiry message", "maxLength": 2000 },
+        "createdAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["id", "itemId", "buyerId", "sellerId", "message"]
+    },
+    "GroupJoinRequest": {
+      "title": "GroupJoinRequest",
+      "description": "Join request for a private community group",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Applicant UID", "maxLength": 128 },
+        "userName": { "type": "string", "description": "Applicant name", "maxLength": 100 },
+        "status": { "type": "string", "description": "Request status", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "description": "Timestamp" }
+      },
+      "required": ["userId", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profile collection"
+    },
+    "/users/{userId}/friends/{friendId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "User friends subcollection"
+    },
+    "/users/{userId}/friendRequests/{senderId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "User friend requests subcollection"
+    },
+    "/users/{userId}/blockedUsers/{blockedUserId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Blocked users subcollection"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Public social posts feed"
+    },
+    "/posts/{postId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "Reactions on a post"
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments on a post"
+    },
+    "/reels/{reelId}": {
+      "schema": { "$ref": "#/entities/Reel" },
+      "description": "Short video reels"
+    },
+    "/reels/{reelId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/Reaction" },
+      "description": "Likes on a reel"
+    },
+    "/reels/{reelId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Comments on a reel"
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "24-hour visual stories"
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Messenger chat conversation rooms"
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages inside a conversation"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Notifications targeted to specific users"
+    },
+    "/moderationRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/ModerationRecord" },
+      "description": "Official moderation violation records and standings"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "User reports against content or users"
+    },
+    "/appeals/{appealId}": {
+      "schema": { "$ref": "#/entities/Appeal" },
+      "description": "Appeals submitted by users"
+    },
+    "/creatorApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/CreatorApplication" },
+      "description": "Creator Partner Program applications"
+    },
+    "/payoutMethods/{userId}": {
+      "schema": { "$ref": "#/entities/PayoutMethod" },
+      "description": "Creator payment and payout gateway configurations"
+    },
+    "/creatorEarnings/{userId}": {
+      "schema": { "$ref": "#/entities/CreatorEarnings" },
+      "description": "Verified creator earnings balances"
+    },
+    "/payoutRecords/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRecord" },
+      "description": "Creator disbursement and payout history"
+    },
+    "/marketplace_items/{itemId}": {
+      "schema": { "$ref": "#/entities/MarketplaceProduct" },
+      "description": "FaceLook Marketplace listings"
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/GroupCommunity" },
+      "description": "Community and interest groups"
+    },
+    "/groups/{groupId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/GroupPostItem" },
+      "description": "Posts inside a group"
+    },
+    "/group_posts/{postId}": {
+      "schema": { "$ref": "#/entities/GroupPostItem" },
+      "description": "Group discussions feed"
+    },
+    "/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/BusinessPage" },
+      "description": "Official business and creator pages"
+    },
+    "/ad_campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/AdCampaign" },
+      "description": "Advertising campaigns with performance metrics"
+    },
+    "/call_sessions/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Active audio and video call sessions"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Verified platform administrators"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin action audit trail"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Creator monetization ledger entries"
+    },
+    "/brandPartnerships/{dealId}": {
+      "schema": { "$ref": "#/entities/BrandPartnership" },
+      "description": "Creator brand partnership proposals"
+    },
+    "/liveBroadcasts/{roomName}": {
+      "schema": { "$ref": "#/entities/LiveBroadcast" },
+      "description": "Active and historical live stream rooms"
+    },
+    "/paymentOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Server-managed payment order states (no client writes)"
+    },
+    "/financialAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/FinancialAuditLog" },
+      "description": "Immutable server financial audit trail (no client writes)"
+    },
+    "/marketplace_items/{itemId}/privateInquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/MarketplaceInquiry" },
+      "description": "Private marketplace buyer-seller inquiries"
+    },
+    "/groups/{groupId}/joinRequests/{userId}": {
+      "schema": { "$ref": "#/entities/GroupJoinRequest" },
+      "description": "Pending join requests for private groups"
+    }
+  }
+}

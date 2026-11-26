@@ -1,0 +1,6 @@
+{
+  "name": "FACELOOK",
+  "description": "Production-ready social network featuring real accounts, stories, short video reels, messenger chat, friends & interactive feeds.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
